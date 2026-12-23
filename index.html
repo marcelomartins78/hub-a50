@@ -95,6 +95,7 @@
     <input id="tvTokenIn" type="text" autocomplete="off">
     <button class="tvBt" onclick="tvSalvarToken()">Salvar</button>
   </div>
+  <div id="tvRedeCfg" style="display:none; font-size:16px; color:#ccc; text-align:center;"></div>
   <div id="tvBotoes">
     <div class="tvLinha">
       <button class="tvBt energia" onclick="tv('monitor', this)"><svg viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12a7 7 0 1 1-11.42-5.42L6.17 5.17A9 9 0 1 0 21 12a8.94 8.94 0 0 0-3.17-6.83z"/></svg>Monitor</button>
@@ -277,7 +278,61 @@ const API_TV = 'https://script.google.com/macros/s/AKfycbwwmRYYOlfvM9cv-PunHMaX7
 const tvCtrl = document.getElementById('tvCtrl');
 let tvTempo = null, tvOcupado = false;
 function tvToken() { try { return localStorage.getItem('hubTvToken') || ''; } catch (e) { return ''; } }
+// Com o APK 1.2 ou mais novo, os botões falam direto com o Intelbras pela rede (como no Google Home).
+// O infravermelho só é usado se o APK for antigo; o botão Monitor continua por ele.
+const TV_REDE = !!(window.Android && Android.tvTecla);
+const TV_TECLAS = { home:3, voltar:4, cima:19, baixo:20, esquerda:21, direita:22, ok:23, volmais:24, volmenos:25, apps:284 };
+const TV_TEXTO = { conectando:'Conectando...', pareando:'Aguarde...', erro:'Sem conexão com a TV' };
+let tvRedeTela = '', tvRedeTimer = null, tvPedeToken = false;
+function tvRedeBotao(texto, fn) {
+  const b = document.createElement('button');
+  b.className = 'tvBt'; b.style.cssText = 'width:100%; margin-top:10px;';
+  b.textContent = texto; b.onclick = fn; return b;
+}
+function tvRedeAtualizar() {
+  if (!tvCtrl.classList.contains('aberto')) { clearInterval(tvRedeTimer); tvRedeTimer = null; return; }
+  if (tvPedeToken) return;
+  let e; try { e = JSON.parse(Android.tvEstado()); } catch (x) { return; }
+  const cfg = document.getElementById('tvRedeCfg');
+  const tela = !e.escolhida ? 'escolher' : ['parear', 'codigo'].includes(e.estado) ? e.estado : 'botoes';
+  if (tela !== 'botoes') tvAdiar();
+  cfg.style.display = tela === 'botoes' ? 'none' : 'block';
+  document.getElementById('tvBotoes').style.display = tela === 'botoes' ? 'flex' : 'none';
+  if (!tvOcupado && tela === 'botoes') {
+    const st = document.getElementById('tvStatus'), t = e.msg || TV_TEXTO[e.estado] || '';
+    if (t) { st.textContent = t; st.dataset.rede = '1'; }
+    else if (st.dataset.rede) { st.textContent = ''; delete st.dataset.rede; }
+  }
+  // Só redesenha quando muda, para não apagar o código que está sendo digitado
+  const chave = tela + (tela === 'escolher' ? e.tvs.join('|') : '');
+  if (chave !== tvRedeTela) {
+    tvRedeTela = chave; cfg.textContent = '';
+    const p = document.createElement('div'); cfg.appendChild(p);
+    if (tela === 'escolher') {
+      p.textContent = e.tvs.length ? 'Qual é a TV do quarto?' : 'Procurando a TV na rede...';
+      e.tvs.forEach(n => cfg.appendChild(tvRedeBotao(n, () => Android.tvEscolher(n))));
+    } else if (tela === 'parear') {
+      p.textContent = 'Falta parear com a TV. Ela vai mostrar um código.';
+      cfg.appendChild(tvRedeBotao('Mostrar código na TV', () => Android.tvParear()));
+    } else if (tela === 'codigo') {
+      p.textContent = 'Digite o código que está na TV:';
+      const i = document.createElement('input');
+      i.id = 'tvCodigoIn'; i.maxLength = 6; i.autocomplete = 'off'; i.autocapitalize = 'characters';
+      i.style.cssText = 'width:100%; box-sizing:border-box; margin-top:10px; padding:10px; border-radius:10px; border:1px solid #444; background:#111; color:#fff; font-size:24px; text-align:center;';
+      cfg.appendChild(i);
+      cfg.appendChild(tvRedeBotao('Parear', () => Android.tvCodigo(i.value)));
+    }
+    const m = document.createElement('div'); m.id = 'tvRedeMsg'; m.style.marginTop = '10px'; cfg.appendChild(m);
+  }
+  const m = document.getElementById('tvRedeMsg'); if (m) m.textContent = e.msg || '';
+}
 function tvMostrar() {
+  if (TV_REDE && !tvPedeToken) {
+    document.getElementById('tvConfig').style.display = 'none';
+    tvRedeAtualizar();
+    return;
+  }
+  if (TV_REDE) document.getElementById('tvRedeCfg').style.display = 'none';
   const tem = !!tvToken();
   document.getElementById('tvConfig').style.display = tem ? 'none' : 'block';
   document.getElementById('tvBotoes').style.display = tem ? 'flex' : 'none';
@@ -286,16 +341,29 @@ function tvSalvarToken() {
   const v = document.getElementById('tvTokenIn').value.trim();
   if (!v) return;
   try { localStorage.setItem('hubTvToken', v); } catch (e) {}
+  tvPedeToken = false;
   tvMostrar();
 }
-function tvAbrir() { tvMostrar(); tvCtrl.classList.add('aberto'); tvAdiar(); }
+function tvAbrir() {
+  tvPedeToken = false;
+  tvCtrl.classList.add('aberto'); tvMostrar(); tvAdiar();
+  if (TV_REDE && !tvRedeTimer) {
+    Android.tvProcurar(); Android.tvConectar();
+    tvRedeTimer = setInterval(tvRedeAtualizar, 500);
+  }
+}
 function tvFechar() { tvCtrl.classList.remove('aberto'); }
 function tvAdiar() { clearTimeout(tvTempo); tvTempo = setTimeout(tvFechar, 30000); }
 function tvSala() { tvAdiar(); document.getElementById('tvStatus').textContent = 'TV Sala: em breve'; }
 async function tv(acao, el) {
   tvAdiar();
+  if (TV_REDE && TV_TECLAS[acao]) {
+    Android.tvTecla(TV_TECLAS[acao]);
+    if (el) { el.classList.add('apertado'); setTimeout(() => el.classList.remove('apertado'), 150); }
+    return;
+  }
   const tok = tvToken();
-  if (!tok) { tvMostrar(); return; }
+  if (!tok) { tvPedeToken = true; tvMostrar(); return; }
   const st = document.getElementById('tvStatus');
   if (acao === 'monitor') { if (tvOcupado) return; tvOcupado = true; st.textContent = 'Aguarde...'; }
   if (el) el.classList.add('apertado');
@@ -304,7 +372,7 @@ async function tv(acao, el) {
     const j = await r.json();
     if (!j.ok) {
       st.textContent = j.erro === 'token' ? 'Token inválido' : 'Erro: ' + j.erro;
-      if (j.erro === 'token') { try { localStorage.removeItem('hubTvToken'); } catch (e) {} tvMostrar(); }
+      if (j.erro === 'token') { try { localStorage.removeItem('hubTvToken'); } catch (e) {} tvPedeToken = true; tvMostrar(); }
     } else {
       st.textContent = acao === 'monitor' ? (j.ligado ? 'TV do quarto ligada' : 'TV do quarto desligada') : '';
     }
