@@ -251,7 +251,8 @@ function nivelNoite() {
 }
 function luz() {
   let n = nivelNoite();
-  if (Date.now() < acordadoAte) n = 0;
+  // Com o controle da TV aberto a tela também acende
+  if (Date.now() < acordadoAte || document.getElementById('tvCtrl').classList.contains('aberto')) n = 0;
   document.getElementById('noite').style.opacity = n;
   const b = n === 0 ? -1 : Math.max(0.01, Math.round((1 - n) * 100) / 100);
   if (b !== ultimoBrilho && window.Android && Android.brilho) { Android.brilho(b); ultimoBrilho = b; }
@@ -346,7 +347,7 @@ function tvSalvarToken() {
 }
 function tvAbrir() {
   tvPedeToken = false;
-  tvCtrl.classList.add('aberto'); tvMostrar(); tvAdiar();
+  tvCtrl.classList.add('aberto'); tvMostrar(); tvAdiar(); luz();
   if (TV_REDE && !tvRedeTimer) {
     Android.tvProcurar(); Android.tvConectar();
     tvRedeTimer = setInterval(tvRedeAtualizar, 500);
