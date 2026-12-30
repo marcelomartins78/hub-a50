@@ -27,6 +27,7 @@
   #botoes { position:fixed; top:18px; left:40px; display:flex; flex-direction:column; gap:12px; z-index:6; }
   .botao { width:48px; height:48px; border-radius:50%; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35); display:flex; align-items:center; justify-content:center; }
   .botao svg { width:24px; height:24px; fill:#fff; }
+  #envio { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:rgba(0,0,0,.75); color:#fff; padding:10px 18px; border-radius:18px; font-size:16px; z-index:12; display:none; }
   #aba { position:fixed; top:0; left:0; height:100%; width:42%; background:rgba(15,15,15,.94); transform:translateX(-100%); transition:transform .35s; padding:24px; overflow-y:auto; z-index:10; }
   #aba.aberta { transform:translateX(0); }
   #aba h2 { font-size:18px; color:#aaa; margin:18px 0 8px; font-weight:500; }
@@ -88,7 +89,10 @@
   <div class="botao" onclick="abrir('com.google.android.apps.chromecast.app')"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></div>
   <div class="botao" onclick="abrir('com.spotify.music')"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div>
   <div class="botao" onclick="abrirGemini()"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></div>
+  <div class="botao" onclick="document.getElementById('fotosIn').click()"><svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></svg></div>
 </div>
+<input type="file" id="fotosIn" accept="image/*" multiple style="display:none" onchange="enviarFotos(this)">
+<div id="envio"></div>
 <div id="borda"></div>
 <div id="aba">
   <h2>Agenda de hoje</h2>
@@ -156,6 +160,41 @@ function abrirGemini() {
 }
 
 function embaralhar(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// Importar fotos da galeria para a pasta "Porta-retrato" do Drive
+function reduzirFoto(arq) {
+  return new Promise((ok, erro) => {
+    const img = new Image(), url = URL.createObjectURL(arq);
+    img.onload = () => {
+      const m = 2000, k = Math.min(1, m / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); erro(); };
+    img.src = url;
+  });
+}
+async function enviarFotos(inp) {
+  const arqs = [...inp.files]; inp.value = '';
+  if (!arqs.length) return;
+  const av = document.getElementById('envio'); av.style.display = 'block';
+  let certas = 0;
+  for (let i = 0; i < arqs.length; i++) {
+    av.textContent = 'Enviando foto ' + (i + 1) + ' de ' + arqs.length + '...';
+    try {
+      const img = await reduzirFoto(arqs[i]);
+      const nome = (arqs[i].name || 'foto').replace(/\.[^.]+$/, '') + '.jpg';
+      const r = await fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ acao:'enviar', nome, img }) });
+      const j = await r.json(); if (j.ok) certas++;
+    } catch (e) {}
+  }
+  av.textContent = certas === arqs.length ? certas + ' foto(s) enviada(s)' : 'Enviadas ' + certas + ' de ' + arqs.length + ' fotos';
+  setTimeout(() => av.style.display = 'none', 5000);
+  if (certas) carregarLista();
+}
 
 async function carregarLista() {
   try { const r = await fetch(API + '?acao=lista'); const j = await r.json(); if (j.ids && j.ids.length) { ids = embaralhar(j.ids); pos = 0; } } catch (e) {}
