@@ -57,6 +57,18 @@
   #tvStatus { flex:0 0 auto; min-height:14px; font-size:clamp(12px, 2.6vh, 16px); text-align:center; color:#aaa; margin-top:2px; }
   #tvConfig { font-size:12px; color:#ccc; text-align:center; }
   #tvConfig input { width:100%; margin:10px 0 8px; padding:8px; border-radius:10px; border:1px solid #444; background:#111; color:#fff; font-size:12px; }
+  /* Celular (A50): controle menor; no tablet fica como está */
+  @media (max-height:500px) {
+    #tvCtrl { top:10%; bottom:10%; width:clamp(170px, 24vw, 220px); border-radius:24px; padding:8px 10px; }
+    #tvBotoes { gap:5px; }
+    .tvLinha { gap:6px; min-height:24px; }
+    .tvBt, .tvBt.app { min-height:24px; border-radius:16px; font-size:12px; gap:4px; }
+    .tvBt svg { width:16px; height:16px; }
+    #tvDpad { height:min(32vh, 150px); }
+    #tvDpad button svg { width:20px; height:20px; }
+    #tvDpad .ok { font-size:13px; }
+    #tvStatus { font-size:10px; min-height:10px; }
+  }
 </style>
 </head>
 <body>
