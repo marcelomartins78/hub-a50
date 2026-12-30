@@ -60,16 +60,22 @@
   #tvConfig input { width:100%; margin:10px 0 8px; padding:8px; border-radius:10px; border:1px solid #444; background:#111; color:#fff; font-size:12px; }
   /* Celular (A50): controle menor; no tablet fica como está */
   @media (max-height:500px) {
-    #tvCtrl { top:10%; bottom:10%; width:clamp(170px, 24vw, 220px); border-radius:24px; padding:8px 10px; }
+    #tvCtrl { top:8%; bottom:8%; width:clamp(190px, 26vw, 240px); border-radius:24px; padding:8px 10px; }
     #tvBotoes { gap:5px; }
     .tvLinha { gap:6px; min-height:24px; }
     .tvBt, .tvBt.app { min-height:24px; border-radius:16px; font-size:12px; gap:4px; }
     .tvBt svg { width:16px; height:16px; }
-    #tvDpad { height:min(32vh, 150px); }
-    #tvDpad button svg { width:20px; height:20px; }
-    #tvDpad .ok { font-size:13px; }
+    #tvDpad { height:min(42vh, 175px); width:min(42vh, 175px); }
+    #tvDpad button { width:34%; height:34%; }
+    #tvDpad .cima, #tvDpad .baixo { left:33%; } #tvDpad .esq, #tvDpad .dir { top:33%; }
+    #tvDpad button svg { width:30px; height:30px; }
+    #tvDpad .ok { top:32%; left:32%; width:36%; height:36%; font-size:15px; }
     #tvStatus { font-size:10px; min-height:10px; }
+    #botoes { top:12px; gap:8px; }
+    .botao { width:40px; height:40px; } .botao svg { width:20px; height:20px; }
+    #botoes .soPraia { display:flex; }
   }
+  .soPraia { display:none; }
 </style>
 </head>
 <body>
@@ -89,6 +95,9 @@
   <div class="botao" onclick="abrir('com.google.android.apps.chromecast.app')"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></div>
   <div class="botao" onclick="abrir('com.spotify.music')"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div>
   <div class="botao" onclick="abrirGemini()"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></div>
+  <div class="botao soPraia" onclick="casa('Luz do quarto')"><svg viewBox="0 0 24 24"><path d="M9 21h6v-1H9v1zm3-19a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z"/></svg></div>
+  <div class="botao soPraia" onclick="casa('Cabeceira')"><svg viewBox="0 0 24 24"><path d="M8 2h8l3 9H5l3-9zm3 10h2v7h4v2H7v-2h4v-7z"/></svg></div>
+  <div class="botao soPraia" onclick="casa('Ventilador')"><svg viewBox="0 0 24 24"><path d="M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm.5-9C17 2 17.1 5.6 14.8 6.8c-1 .5-1.4 1.4-1.6 2.3.5.2.9.5 1.2.9 3.7-2 7.6-1.2 7.6 2.5 0 4.5-3.6 4.6-4.8 2.3-.5-1-1.4-1.4-2.3-1.6-.2.5-.5.9-.9 1.2 2 3.7 1.2 7.6-2.5 7.6-4.5 0-4.6-3.6-2.3-4.8 1-.5 1.4-1.4 1.6-2.3-.5-.2-.9-.5-1.2-.9-3.7 2-7.6 1.2-7.6-2.5 0-4.5 3.6-4.6 4.8-2.3.5 1 1.4 1.4 2.3 1.6.2-.5.5-.9.9-1.2C6.8 5.9 7.6 2 11.3 2h1.2z"/></svg></div>
   <div class="botao" onclick="document.getElementById('fotosIn').click()"><svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></svg></div>
 </div>
 <input type="file" id="fotosIn" accept="image/*" multiple style="display:none" onchange="enviarFotos(this)">
@@ -160,6 +169,13 @@ function abrirGemini() {
 }
 
 function embaralhar(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// Ícones da casa da praia: ainda sem comando, configurar lá
+function casa(nome) {
+  const av = document.getElementById('envio'); av.style.display = 'block';
+  av.textContent = nome + ': configurar na praia';
+  setTimeout(() => av.style.display = 'none', 3000);
+}
 
 // Importar fotos da galeria para a pasta "Porta-retrato" do Drive
 function reduzirFoto(arq) {
